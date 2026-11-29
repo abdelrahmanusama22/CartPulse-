@@ -6,25 +6,34 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"strings"
 	"time"
 )
 
 type Config struct {
-	Environment     string
-	HTTPAddr        string
-	DatabaseURL     string
-	LogLevel        slog.Level
-	ReadTimeout     time.Duration
-	WriteTimeout    time.Duration
-	IdleTimeout     time.Duration
-	ShutdownTimeout time.Duration
+	Environment        string
+	HTTPAddr           string
+	DatabaseURL        string
+	LogLevel           slog.Level
+	ReadTimeout        time.Duration
+	WriteTimeout       time.Duration
+	IdleTimeout        time.Duration
+	ShutdownTimeout    time.Duration
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+	FrontendURL        string
 }
 
 func Load() (Config, error) {
 	c := Config{
-		Environment: value("APP_ENV", "development"),
-		HTTPAddr:    value("HTTP_ADDR", ":8080"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+		Environment:        value("APP_ENV", "development"),
+		HTTPAddr:           value("HTTP_ADDR", ":8080"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		GoogleClientID:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		GoogleClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
+		GoogleRedirectURL:  value("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
+		FrontendURL:        strings.TrimRight(value("FRONTEND_URL", "http://localhost:5173"), "/"),
 	}
 	switch c.Environment {
 	case "development", "test", "production":

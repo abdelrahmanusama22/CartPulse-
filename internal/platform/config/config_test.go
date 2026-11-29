@@ -4,7 +4,11 @@ import "testing"
 
 func cleanEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"APP_ENV", "HTTP_ADDR", "DATABASE_URL", "LOG_LEVEL", "HTTP_READ_TIMEOUT", "HTTP_WRITE_TIMEOUT", "HTTP_IDLE_TIMEOUT", "SHUTDOWN_TIMEOUT"} {
+	for _, key := range []string{
+		"APP_ENV", "HTTP_ADDR", "DATABASE_URL", "LOG_LEVEL",
+		"HTTP_READ_TIMEOUT", "HTTP_WRITE_TIMEOUT", "HTTP_IDLE_TIMEOUT", "SHUTDOWN_TIMEOUT",
+		"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL", "FRONTEND_URL",
+	} {
 		t.Setenv(key, "")
 	}
 }
@@ -39,7 +43,9 @@ func TestDevelopmentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.HTTPAddr != ":8080" || c.DatabaseURL != "" {
+	if c.HTTPAddr != ":8080" || c.DatabaseURL != "" ||
+		c.GoogleRedirectURL != "http://localhost:8080/api/v1/auth/google/callback" ||
+		c.FrontendURL != "http://localhost:5173" {
 		t.Fatalf("unexpected development defaults: %+v", c)
 	}
 }
