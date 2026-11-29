@@ -1,8 +1,12 @@
-.PHONY: run worker test vet build fmt up down sqlc
+.PHONY: run worker migrate seed test vet build fmt up down sqlc
 run:
 	go run ./cmd/api
 worker:
 	go run ./cmd/worker
+migrate:
+	go run ./cmd/migrate -dir db/migrations
+seed:
+	go run ./cmd/migrate -dir db/migrations -seed db/seed.sql
 test:
 	go test ./...
 vet:

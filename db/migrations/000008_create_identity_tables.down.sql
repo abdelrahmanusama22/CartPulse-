@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS staff_memberships;
+DROP TABLE IF EXISTS users;

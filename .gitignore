@@ -17,3 +17,5 @@ coverage.xml
 Thumbs.db
 .idea/
 .vscode/*.local.json
+frontend/node_modules/
+frontend/dist/

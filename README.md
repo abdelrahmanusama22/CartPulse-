@@ -1,122 +1,119 @@
-# VAYRO backend
+# VAYRO — Modern E-Commerce Platform
 
-Go + Gin backend scaffold for the VAYRO storefront and staff dashboard. Launch scope: one store. See [team ownership](docs/team.md) and the [complete implementation plan](docs/backend-plan.md).
+Full-stack single-store commerce platform built with a **Go + Gin + PostgreSQL** Modular Monolith backend and a **React 19 + TypeScript + Vite + Tailwind CSS v4** frontend (Storefront & isolated Staff Admin Portal).
 
-## Implemented now
+## Architecture Overview
 
-- Runnable API (`go run .` or `go run ./cmd/api`) and an explicitly idle worker entry point.
-- Gin routing, JSON errors, server-generated request IDs, structured request logging, body-size limits and panic recovery.
-- Environment configuration, HTTP timeouts, graceful shutdown, pgx pool wiring and database readiness.
-- Health endpoint contract/tests, Go module checks, Docker development setup and GitHub CI.
-
-Business endpoints, authentication, schemas/migrations, generated SQL, the queue, payment/storage/email adapters and integrations are **not implemented**. Their folders and ownership are ready for the team.
-
-## Project layout
+VAYRO follows a **Modular Monolith** architecture with strict domain boundaries, shared PostgreSQL ACID transactions, and dual runtime binaries (`api` + `worker`):
 
 ```text
-main.go                       Convenience API entry point
-cmd/api/                      API executable
-cmd/worker/                   Worker executable (idle scaffold)
-internal/app/                 Dependency wiring and lifecycle
-internal/platform/            config, database, HTTP, logging, jobs, storage
-internal/identity/            Abdulrhman: users, sessions, staff permissions
-internal/catalog/             Waheed: products, variants, categories, collections
-internal/inventory/           Waheed: balances, movements, reservations
-internal/customers/           Huda: profiles, addresses, staff customer views
-internal/cart/                Huda: guest/account carts and merge
-internal/discounts/           Huda: promotion rules and redemption reservations
-internal/content/             Huda: storefront content and navigation
-internal/checkout/            Ahmed: authoritative pricing and checkout orchestration
-internal/orders/              Ahmed: order lifecycle, fulfillment and cancellation
-internal/payments/            Ahmed: provider integration, events and refunds
-internal/store/               Abdulrhman: store/shipping settings
-internal/reporting/           Abdulrhman: metrics and exports
-internal/dbgen/               Reserved sqlc-generated query output
-db/migrations/                Reviewed SQL migration pairs
-db/queries/                   Named SQL queries, grouped by module
-api/                          OpenAPI and API conventions
-docs/                         Architecture, team tasks and detailed plan
-tests/integration/            Future cross-module PostgreSQL tests
-.github/                      CI, PR and issue templates
+cmd/
+  api/                  HTTP API server (Gin, graceful shutdown, health probes)
+  worker/               Periodic background worker (expired sessions & stale guest carts cleanup)
+  migrate/              Pure-Go pgx SQL migration runner (compatible with schema_migrations)
+internal/
+  app/                  Dependency wiring, HTTP router composition, and worker lifecycle
+  platform/             Config, pgxpool + shared WithTx helper, structured slog, JSON HTTP helpers
+  identity/             Argon2id passwords, opaque SHA-256 sessions, CSRF, RBAC middleware
+  catalog/              Products, variants, categories, collections, media (Storefront & Admin)
+  inventory/            Stock balances, double-entry inventory_movements ledger, low-stock alerts
+  cart/                 Guest & authenticated shopping bags with automatic login merge
+  checkout/             Atomic server-side pricing, FOR UPDATE stock locking, Idempotency-Key replay
+  orders/               Order lifecycle, payment/fulfillment transitions, customer history, CSV export
+  discounts/            DB-backed promo codes (percentage/fixed, min-order, max-uses, pause/resume)
+  customers/            Staff customer directory with lifetime spend & order metrics
+  reporting/            Admin overview analytics (KPIs, revenue time series, category breakdown, bestsellers)
+  store/                Dynamic singleton store_settings synced live to storefront & checkout
+  dbgen/                Typed pgx/v5 sqlc query layer
+db/
+  migrations/           11 ordered SQL migration pairs (000001..000011)
+  queries/              Named SQL queries grouped by domain module
+  seed.sql              Idempotent demo seed (4 products, variants, 12 historical orders, discounts, owner)
+frontend/
+  src/pages/            Storefront (Shop, PDP, Cart, Checkout, Confirmation, Account, Auth)
+  src/pages/admin/      Admin Portal (Overview, Products, Orders, Inventory, Customers, Discounts, Settings)
+scripts/
+  dev-up.ps1            One-command Windows local startup (Postgres + migrations + seed + API)
 ```
 
-## Requirements
+## Tech Stack
 
-- Go 1.25 or later; pinned library versions are in go.mod/go.sum.
-- Docker with Compose for the optional local PostgreSQL/container setup.
-- Git. sqlc and golang-migrate CLIs are introduced/pinned when the first schema/query is added (see db/README.md).
+- **Backend**: Go (`1.25+`), Gin, PostgreSQL 16, `pgx/v5` (`pgxpool`), `sqlc`-typed queries, `golang.org/x/crypto/argon2`, structured `log/slog`.
+- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4, React Router v7, TanStack Query, Axios, Lucide icons.
+- **Infrastructure**: Docker Compose (`postgres`, `api`, `worker`), Vite `/api` dev proxy (`:5173` -> `:8080`).
 
-The Go module name is `vayro/backend`; publishing to GitHub does not require changing it. If the team wants `github.com/OWNER/REPO`, update the module line and all `vayro/backend` imports together.
+## Quick Start (Local Development)
 
-## Quick start: native Go, no database required for liveness
+### Prerequisites
+- Go 1.25+
+- Node.js 20+ & npm
+- Docker Desktop (for PostgreSQL) or a local PostgreSQL instance
 
+### 1. Start PostgreSQL, Apply Migrations, Seed Demo Data, and Boot API
 ```powershell
-go mod download
-go run .
+.\scripts\dev-up.ps1
 ```
+This script ensures `.env` exists, starts PostgreSQL via Docker Compose, applies all migrations in `db/migrations/*.up.sql` via `cmd/migrate`, loads the idempotent `db/seed.sql`, and starts `cmd/api` on `http://localhost:8080`.
 
+### 2. Start the Frontend (Storefront & Admin Portal)
 In a second terminal:
-
 ```powershell
-Invoke-RestMethod http://localhost:8080/health/live
+cd frontend
+npm install
+npm run dev
 ```
+- **Storefront**: `http://localhost:5173`
+- **Admin Portal**: `http://localhost:5173/admin/login`
+- **API Health**: `http://localhost:8080/health/ready`
 
-Liveness returns 200. Readiness intentionally returns 503 until DATABASE_URL is configured and PostgreSQL responds. This is not a complete commerce application. Unimplemented business routes return JSON 404.
-
-## Local development with PostgreSQL
-
+### 3. Run the Background Cleanup Worker (Optional)
+In a third terminal:
 ```powershell
-Copy-Item .env.example .env
-docker compose up -d postgres
-$env:DATABASE_URL = 'postgres://vayro:vayro_local_only@localhost:5432/vayro?sslmode=disable'
-go run ./cmd/api
+go run ./cmd/worker
 ```
+Configure the cleanup cadence with `WORKER_CLEANUP_INTERVAL` (defaults to `15m`; e.g. `1m` for live demo observation).
 
-The example assumes unchanged local credentials/port. If you customize .env, set DATABASE_URL to match. Native Go reads process environment variables; it does not load .env automatically. Docker Compose reads .env for interpolation.
+## Demo Credentials & Promo Codes
 
-Check `http://localhost:8080/health/ready`. It returns 200 after PostgreSQL responds. There are no domain migrations yet and the API does not auto-migrate. Health routes are `/health/*`, not `/api/v1/health/*`.
+| Resource | Credentials / Code | Notes |
+| --- | --- | --- |
+| **Admin Portal Owner** | `admin@vayro.local` / `Admin123!` | Full staff permissions (`catalog`, `inventory`, `orders`, `customers`, `discounts`, `reporting`, `settings`) |
+| **Promo Codes** | `WELCOME10` | 10% off orders over EGP 500 |
+| | `THEWEEKENDEDIT` | 15% off orders over EGP 1,000 |
+| | `VAYRO10` | EGP 100 flat discount on orders over EGP 800 |
+| | `FIRSTORDER` | 20% off (paused by default; toggleable in `/admin/discounts`) |
 
-To run everything in containers instead:
+## Key Engineering Highlights
+
+1. **Zero-Oversell Atomic Checkout (`FOR UPDATE` Concurrency Control)**
+   - Order placement runs inside a single PostgreSQL transaction (`database.WithTx`) that sorts variant IDs deterministically (preventing deadlocks), locks `inventory_items` rows with `SELECT ... FOR UPDATE`, verifies stock availability, deducts `on_hand`, appends `order_deduct` rows to `inventory_movements`, increments discount `used_count`, converts the cart, and records `orders`, `order_items`, `order_addresses`, and `order_events`.
+   - Verified by `TestConcurrentLastUnitCheckout` in `internal/checkout/checkout_test.go`, which launches 10 concurrent goroutines racing for the final 1 unit in stock and asserts exactly 1 succeeds (`201 Created`) and 9 fail (`409 INSUFFICIENT_STOCK`) with final stock `0`.
+
+2. **Idempotent Checkout Replay (`Idempotency-Key`)**
+   - Every checkout request carries an `Idempotency-Key` header persisted in `idempotency_keys` with a SHA-256 request payload hash. Retries with the same key safely replay the original `201` order response without double-charging or double-deducting inventory; reusing a key with a different payload returns `409 Conflict`.
+
+3. **Strict Session Isolation & CSRF Protection**
+   - Passwords are hashed with **Argon2id** (`64 MiB`, `3` iterations, `2` threads).
+   - Customer sessions (`vayro_customer_session`) and staff sessions (`vayro_staff_session`) use separate `HttpOnly`, `SameSite=Lax` opaque cookies whose raw tokens are never stored in PostgreSQL (only SHA-256 digests).
+   - State-changing requests require a matching `X-CSRF-Token` header, and admin endpoints enforce granular RBAC permissions via `RequireStaff("...")`.
+
+4. **Integer Minor-Unit Accounting & Live Store Settings**
+   - All monetary amounts are stored as `BIGINT` minor units (piasters, e.g., `EGP 890` = `89000`) to eliminate floating-point rounding drift.
+   - Singleton `store_settings` powers live shipping fees, free-shipping thresholds, low-stock alert thresholds, and Cash on Delivery (COD) availability across the backend (`cart`, `checkout`, `inventory`, `reporting`) and storefront UI (`AnnouncementBar`, `BagDrawer`, `ProductDetailPage`, `CartPage`, `CheckoutPage`).
+
+5. **Resilient Background Worker**
+   - `cmd/worker` executes a periodic cleanup loop removing expired rows from `sessions` and abandoned guest `carts` older than 7 days, emitting structured `slog` telemetry and shutting down cleanly on `SIGINT`/`SIGTERM`.
+
+## Verification & Quality Checks
 
 ```powershell
-docker compose up --build -d
-docker compose logs -f api worker
-```
-
-The worker logs `worker_scaffold_idle`; it consumes no jobs yet. Stop containers with `docker compose down`. The named PostgreSQL volume persists data. This Compose file is for local development, not production deployment.
-
-## Checks
-
-```powershell
+# Backend formatting, static analysis, unit/concurrency tests, and binary builds
 gofmt -w .
 go vet ./...
-go test ./...
+go test -v ./...
 go build ./...
+
+# Frontend TypeScript typecheck & production Vite bundle
+cd frontend
+npm run build
 ```
-
-On a supported platform with a C toolchain: `go test -race ./...`. GitHub CI runs race tests on Linux. Current tests require no database; real PostgreSQL integration tests are added alongside actual schemas and services.
-
-Optional make targets mirror the same commands. GNU Make is not required on Windows.
-
-## Team workflow
-
-1. Read your module README and docs/team.md.
-2. Review the shared money, identity, transaction and API contracts before coding dependent modules.
-3. Add real handler.go/service.go/repository.go/types.go files as needed; avoid empty placeholder implementations.
-4. Update OpenAPI and migrations with each feature and submit a reviewed PR.
-
-GitHub usernames and a repository URL have not been supplied, so CODEOWNERS and a remote are not guessed. No license is assumed; choose one before public distribution if appropriate.
-
-## Upload to GitHub
-
-Create an empty GitHub repository, then run in this project root:
-
-```powershell
-git init -b main
-git add .
-git commit -m "Initialize VAYRO Go backend scaffold"
-git remote add origin https://github.com/YOUR-OWNER/YOUR-REPO.git
-git push -u origin main
-```
-
-Replace the URL with the real repository. Review staged files before committing. .env is ignored and only .env.example belongs in Git. No repository is created or pushed by this scaffold.
