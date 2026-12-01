@@ -20,6 +20,15 @@ UPDATE carts
 SET status = 'converted', updated_at = NOW()
 WHERE id = $1;
 
+-- name: MarkCartMerged :exec
+UPDATE carts
+SET status = 'merged', updated_at = NOW()
+WHERE id = $1;
+
+-- name: ClearCartItems :exec
+DELETE FROM cart_items
+WHERE cart_id = $1;
+
 -- name: UpsertCartItem :one
 INSERT INTO cart_items (cart_id, variant_id, quantity)
 VALUES ($1, $2, $3)
