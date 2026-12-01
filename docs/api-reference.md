@@ -129,6 +129,8 @@ All `/api/v1/admin/*` endpoints require a valid `vayro_staff_session` cookie, th
 | `PATCH` | `/api/v1/admin/inventory/:variant_id` | `catalog.write` | Adjust stock (`delta` or `set_on_hand`) and append a double-entry row to `inventory_movements`. |
 | `GET` | `/api/v1/admin/orders` | `orders.read` | Filterable/searchable/paginated admin orders with status tab counts. |
 | `GET` | `/api/v1/admin/orders/:id` | `orders.read` | Full order detail with items, delivery address, and audit event timeline. |
+| `GET` | `/api/v1/admin/orders/:id/verify` | `orders.read` | Cryptographically verify a single order against its SHA-256 ledger block, predecessor hash link, and server HMAC-SHA256 signature. |
+| `GET` | `/api/v1/admin/ledger/verify` | `orders.read` | Audit the entire `order_ledger_blocks` chain from Block #1 (`GENESIS`) to head, returning integrity status and any tampered blocks. |
 | `PATCH` | `/api/v1/admin/orders/:id/status` | `orders.write` | Update `fulfillment_status` / `payment_status` and append an audit row to `order_events`. |
 | `GET` | `/api/v1/admin/customers?search=` | `customers.read` | Customer directory with order counts and lifetime spend. |
 | `GET` | `/api/v1/admin/discounts` | `discounts.read` | List all promo codes and usage counts. |
@@ -136,3 +138,45 @@ All `/api/v1/admin/*` endpoints require a valid `vayro_staff_session` cookie, th
 | `PATCH` | `/api/v1/admin/discounts/:id/status` | `discounts.write` | Toggle discount status between `active` and `paused`. |
 | `GET` | `/api/v1/admin/settings` | `settings.read` | Retrieve singleton `store_settings`. |
 | `PATCH` | `/api/v1/admin/settings` | `settings.write` | Update store details, shipping fees, free-shipping threshold, low-stock threshold, COD & notification toggles. |
+
+**Sample `GET /api/v1/admin/orders/:id/verify` response:**
+```json
+{
+  "verified": true,
+  "status": "VERIFIED",
+  "reason": "Order payload, SHA-256 hash chain, and HMAC-SHA256 signature match.",
+  "block_index": 12,
+  "order_id": "uuid",
+  "order_number": "VY-2048",
+  "recorded_at": "2026-10-16T14:22:00.000000Z",
+  "order_hash": "64-char-sha256-hex",
+  "expected_order_hash": "64-char-sha256-hex",
+  "previous_hash": "64-char-prev-block-hash-or-GENESIS",
+  "block_hash": "64-char-block-sha256-hex",
+  "hmac_valid": true,
+  "chain_link_valid": true
+}
+```
+Possible `status` values: `VERIFIED`, `ORDER_DATA_TAMPERED`, `BLOCK_HASH_MISMATCH`, `HMAC_SIGNATURE_INVALID`, `CHAIN_LINK_BROKEN`, `UNRECORDED`.
+
+**Sample `GET /api/v1/admin/ledger/verify` response:**
+```json
+{
+  "valid": true,
+  "total_blocks": 12,
+  "verified_blocks": 12,
+  "tampered_blocks": [],
+  "blocks": [
+    {
+      "block_index": 1,
+      "order_id": "uuid",
+      "order_number": "VY-2037",
+      "recorded_at": "2026-09-20T10:15:00.000000Z",
+      "previous_hash": "GENESIS",
+      "block_hash": "64-char-block-sha256-hex",
+      "verified": true,
+      "status": "VERIFIED"
+    }
+  ]
+}
+```
