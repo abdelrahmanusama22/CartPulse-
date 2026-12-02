@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   fetchCustomerMeApi,
   fetchStaffMeApi,
@@ -42,6 +43,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [customer, setCustomer] = useState<AuthUser | null>(null);
   const [staff, setStaff] = useState<StaffSessionUser | null>(null);
   const [isLoadingCustomer, setIsLoadingCustomer] = useState(true);
@@ -89,19 +91,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const loginCustomer = useCallback(async (payload: LoginPayload) => {
-    const res = await loginCustomerApi(payload);
-    setCSRFToken('customer', res.csrf_token);
-    setCustomer(res.user);
-    return res.user;
-  }, []);
+  const loginCustomer = useCallback(
+    async (payload: LoginPayload) => {
+      const res = await loginCustomerApi(payload);
+      setCSRFToken('customer', res.csrf_token);
+      setCustomer(res.user);
+      await queryClient.invalidateQueries({ queryKey: ['storefront', 'cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['account', 'orders'] });
+      return res.user;
+    },
+    [queryClient]
+  );
 
-  const registerCustomer = useCallback(async (payload: RegisterPayload) => {
-    const res = await registerCustomerApi(payload);
-    setCSRFToken('customer', res.csrf_token);
-    setCustomer(res.user);
-    return res.user;
-  }, []);
+  const registerCustomer = useCallback(
+    async (payload: RegisterPayload) => {
+      const res = await registerCustomerApi(payload);
+      setCSRFToken('customer', res.csrf_token);
+      setCustomer(res.user);
+      await queryClient.invalidateQueries({ queryKey: ['storefront', 'cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['account', 'orders'] });
+      return res.user;
+    },
+    [queryClient]
+  );
 
   const logoutCustomer = useCallback(async () => {
     try {
@@ -109,8 +121,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setCSRFToken('customer', null);
       setCustomer(null);
+      queryClient.removeQueries({ queryKey: ['account', 'orders'] });
+      queryClient.setQueryData(['storefront', 'cart'], undefined);
+      await queryClient.invalidateQueries({ queryKey: ['storefront', 'cart'] });
     }
-  }, []);
+  }, [queryClient]);
 
   const loginStaff = useCallback(async (payload: LoginPayload) => {
     const res = await loginStaffApi(payload);

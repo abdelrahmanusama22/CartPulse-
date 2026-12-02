@@ -253,6 +253,27 @@ func (q *Queries) MarkCartConverted(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
+const markCartMerged = `-- name: MarkCartMerged :exec
+UPDATE carts
+SET status = 'merged', updated_at = NOW()
+WHERE id = $1
+`
+
+func (q *Queries) MarkCartMerged(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markCartMerged, id)
+	return err
+}
+
+const clearCartItems = `-- name: ClearCartItems :exec
+DELETE FROM cart_items
+WHERE cart_id = $1
+`
+
+func (q *Queries) ClearCartItems(ctx context.Context, cartID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearCartItems, cartID)
+	return err
+}
+
 const updateCartItemQuantity = `-- name: UpdateCartItemQuantity :one
 UPDATE cart_items
 SET quantity = $3, updated_at = NOW()

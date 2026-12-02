@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,6 +15,7 @@ import {
   useUpdateCartItem,
   type ServerCartItem,
 } from '../api/cart';
+import { extractErrorMessage } from '../api/client';
 import type { DiscountValidationResponse } from '../api/adminInsights';
 import { useAuth } from './AuthContext';
 
@@ -28,6 +30,8 @@ interface BagContextValue {
   setPromoCode: (code: string) => void;
   appliedDiscount: DiscountValidationResponse | null;
   setAppliedDiscount: (discount: DiscountValidationResponse | null) => void;
+  cartError: string | null;
+  clearCartError: () => void;
   isLoadingCart: boolean;
   isMutatingCart: boolean;
   isBagOpen: boolean;
@@ -54,8 +58,12 @@ function readWishlist(): string[] {
 }
 
 export function BagProvider({ children }: { children: ReactNode }) {
-  const { customer } = useAuth();
-  const { data: cart, isLoading: isLoadingCart, refetch } = useServerCart();
+  const { customer, isLoadingCustomer } = useAuth();
+  const {
+    data: cart,
+    isLoading: isQueryLoading,
+    refetch,
+  } = useServerCart(!isLoadingCustomer);
   const addMutation = useAddCartItem();
   const updateMutation = useUpdateCartItem();
   const removeMutation = useRemoveCartItem();
@@ -64,11 +72,32 @@ export function BagProvider({ children }: { children: ReactNode }) {
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<DiscountValidationResponse | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
+  const prevCustomerIdRef = useRef<string | null | undefined>(undefined);
 
-  // Re-fetch cart when customer signs in or out so guest-to-customer merge reflects immediately.
+  // Sync cart cleanly across auth transitions (login, register, Google OAuth, logout)
+  // without racing against the initial /auth/me check.
   useEffect(() => {
-    refetch();
-  }, [customer?.id, refetch]);
+    if (isLoadingCustomer) return;
+
+    const currentCustomerId = customer?.id ?? null;
+    if (prevCustomerIdRef.current === undefined) {
+      prevCustomerIdRef.current = currentCustomerId;
+      return;
+    }
+
+    if (prevCustomerIdRef.current !== currentCustomerId) {
+      const signedOut = prevCustomerIdRef.current !== null && currentCustomerId === null;
+      prevCustomerIdRef.current = currentCustomerId;
+      setPromoCode('');
+      setAppliedDiscount(null);
+      setCartError(null);
+      if (signedOut) {
+        setIsBagOpen(false);
+      }
+      void refetch();
+    }
+  }, [customer?.id, isLoadingCustomer, refetch]);
 
   useEffect(() => {
     try {
@@ -78,27 +107,47 @@ export function BagProvider({ children }: { children: ReactNode }) {
     }
   }, [wishlistIds]);
 
+  const clearCartError = useCallback(() => setCartError(null), []);
+
   const addToBag = useCallback(
     async ({ variantId, quantity }: { variantId: string; quantity: number }) => {
-      await addMutation.mutateAsync({ variantId, quantity });
-      setIsBagOpen(true);
+      setCartError(null);
+      try {
+        await addMutation.mutateAsync({ variantId, quantity });
+        setIsBagOpen(true);
+      } catch (err) {
+        setCartError(extractErrorMessage(err));
+        throw err;
+      }
     },
     [addMutation]
   );
 
   const updateQuantity = useCallback(
     async (itemId: string, quantity: number) => {
-      await updateMutation.mutateAsync({ itemId, quantity });
+      setCartError(null);
+      try {
+        await updateMutation.mutateAsync({ itemId, quantity });
+      } catch (err) {
+        setCartError(extractErrorMessage(err));
+      }
     },
     [updateMutation]
   );
 
   const removeFromBag = useCallback(
     async (itemId: string) => {
-      await removeMutation.mutateAsync(itemId);
+      setCartError(null);
+      try {
+        await removeMutation.mutateAsync(itemId);
+      } catch (err) {
+        setCartError(extractErrorMessage(err));
+      }
     },
     [removeMutation]
   );
+
+  const isLoadingCart = isLoadingCustomer || isQueryLoading;
 
   const value = useMemo<BagContextValue>(() => {
     const items = cart?.items ?? [];
@@ -113,11 +162,16 @@ export function BagProvider({ children }: { children: ReactNode }) {
       setPromoCode,
       appliedDiscount,
       setAppliedDiscount,
+      cartError,
+      clearCartError,
       isLoadingCart,
       isMutatingCart:
         addMutation.isPending || updateMutation.isPending || removeMutation.isPending,
       isBagOpen,
-      openBag: () => setIsBagOpen(true),
+      openBag: () => {
+        setCartError(null);
+        setIsBagOpen(true);
+      },
       closeBag: () => setIsBagOpen(false),
       addToBag,
       updateQuantity,
@@ -134,6 +188,8 @@ export function BagProvider({ children }: { children: ReactNode }) {
     cart,
     promoCode,
     appliedDiscount,
+    cartError,
+    clearCartError,
     isLoadingCart,
     addMutation.isPending,
     updateMutation.isPending,

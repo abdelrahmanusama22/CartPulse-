@@ -8,6 +8,7 @@ import {
   MapPin,
   Package,
   Search,
+  ShieldCheck,
   Truck,
   X,
   XCircle,
@@ -19,8 +20,11 @@ import {
   type FulfillmentStatus,
   type PaymentStatus,
 } from '../../api/cart';
+import { useVerifyAdminChain, type ChainVerificationResult } from '../../api/adminLedger';
 import { extractErrorMessage } from '../../api/client';
 import { AdminLayout } from '../../components/admin/AdminLayout';
+import { LedgerProofPanel } from '../../components/admin/LedgerProofPanel';
+import { LedgerChainModal } from '../../components/admin/LedgerChainModal';
 import { formatEGP } from '../../lib/format';
 
 type OrderTab = 'all' | FulfillmentStatus;
@@ -65,6 +69,11 @@ export function AdminOrdersPage() {
   const [page, setPage] = useState(1);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [chainModalOpen, setChainModalOpen] = useState(false);
+  const [chainResult, setChainResult] = useState<ChainVerificationResult | null>(null);
+  const [chainError, setChainError] = useState<string | null>(null);
+
+  const verifyChainMutation = useVerifyAdminChain();
 
   useEffect(() => {
     if (urlSearch) {
@@ -131,6 +140,17 @@ export function AdminOrdersPage() {
     }
   };
 
+  const handleVerifyChain = async () => {
+    setChainModalOpen(true);
+    setChainError(null);
+    try {
+      const res = await verifyChainMutation.mutateAsync();
+      setChainResult(res);
+    } catch (err) {
+      setChainError(extractErrorMessage(err));
+    }
+  };
+
   return (
     <AdminLayout
       breadcrumb="Orders"
@@ -153,15 +173,27 @@ export function AdminOrdersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          disabled={orders.length === 0}
-          className="h-9 px-3.5 bg-white border border-[#E2DFD8] hover:border-[#141414] disabled:opacity-50 rounded-md text-[12px] font-medium text-[#141414] inline-flex items-center gap-2 transition-colors w-fit cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" strokeWidth={1.6} />
-          <span>Export orders</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleVerifyChain()}
+            disabled={verifyChainMutation.isPending}
+            className="h-9 px-3.5 bg-white border border-[#E2DFD8] hover:border-[#3B4FE4] hover:text-[#3B4FE4] disabled:opacity-50 rounded-md text-[12px] font-medium text-[#141414] inline-flex items-center gap-2 transition-colors w-fit cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[#3B4FE4]" strokeWidth={1.7} />
+            <span>{verifyChainMutation.isPending ? 'Verifying chain…' : 'Verify Chain'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={orders.length === 0}
+            className="h-9 px-3.5 bg-white border border-[#E2DFD8] hover:border-[#141414] disabled:opacity-50 rounded-md text-[12px] font-medium text-[#141414] inline-flex items-center gap-2 transition-colors w-fit cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>Export orders</span>
+          </button>
+        </div>
       </div>
 
       {/* 3 KPI Cards */}
@@ -477,6 +509,9 @@ export function AdminOrdersPage() {
                     </div>
                   </div>
 
+                  {/* Cryptographic Order Ledger Verification */}
+                  <LedgerProofPanel orderId={orderDetail.id} />
+
                   {/* Customer & Address */}
                   <div className="bg-white border border-[#E6E3DC] rounded-lg p-4 space-y-2 text-[12px]">
                     <p className="text-[10px] uppercase tracking-[0.14em] text-[#73706A] font-medium flex items-center gap-1.5">
@@ -581,6 +616,20 @@ export function AdminOrdersPage() {
           </aside>
         </div>
       )}
+
+      <LedgerChainModal
+        open={chainModalOpen}
+        isLoading={verifyChainMutation.isPending}
+        errorText={chainError}
+        result={chainResult}
+        onClose={() => setChainModalOpen(false)}
+        onRerun={() => void handleVerifyChain()}
+        onInspectOrder={(orderId) => {
+          setChainModalOpen(false);
+          setSelectedOrderId(orderId);
+          setActionError(null);
+        }}
+      />
     </AdminLayout>
   );
 }

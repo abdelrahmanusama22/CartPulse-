@@ -77,19 +77,37 @@ export function ProductDetailPage() {
   useEffect(() => {
     if (!presentation) return;
     setActiveImageIdx(0);
-    const defaultColor = presentation.colors[0]?.name ?? 'Chalk';
-    setSelectedColor(defaultColor);
+    setBagError(null);
 
     if (liveVariants.length > 0) {
-      const firstInStock = liveVariants.find(
-        (v) => v.color.toLowerCase() === defaultColor.toLowerCase() && v.available_stock > 0
-      );
-      setSelectedSize(firstInStock?.size ?? liveVariants[0].size);
+      const firstInStockVariant =
+        liveVariants.find((v) => v.available_stock > 0) ?? liveVariants[0];
+      setSelectedColor(firstInStockVariant.color);
+      setSelectedSize(firstInStockVariant.size);
     } else {
+      const defaultColor = presentation.colors[0]?.name ?? 'Chalk';
+      setSelectedColor(defaultColor);
       setSelectedSize(presentation.sizes.includes('M') ? 'M' : presentation.sizes[0] ?? 'M');
     }
     setQuantity(1);
   }, [slug, presentation, liveVariants]);
+
+  const handleSelectColor = (colorName: string) => {
+    setSelectedColor(colorName);
+    setBagError(null);
+    if (!hasLiveVariants) return;
+    const matchingColorVariants = liveVariants.filter(
+      (v) => v.color.toLowerCase() === colorName.toLowerCase()
+    );
+    const currentStillInStock = matchingColorVariants.find(
+      (v) => v.size === selectedSize && v.available_stock > 0
+    );
+    if (!currentStillInStock && matchingColorVariants.length > 0) {
+      const nextVariant =
+        matchingColorVariants.find((v) => v.available_stock > 0) ?? matchingColorVariants[0];
+      setSelectedSize(nextVariant.size);
+    }
+  };
 
   useEffect(() => {
     if (selectedStock !== null && selectedStock > 0 && quantity > selectedStock) {
@@ -283,7 +301,7 @@ export function ProductDetailPage() {
                   <button
                     key={color.name}
                     type="button"
-                    onClick={() => setSelectedColor(color.name)}
+                    onClick={() => handleSelectColor(color.name)}
                     aria-label={`Select colour ${color.name}`}
                     aria-pressed={selected}
                     className={`w-7 h-7 rounded-full border border-[#C9C5BC] transition-all cursor-pointer ${

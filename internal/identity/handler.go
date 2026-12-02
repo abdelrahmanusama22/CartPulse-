@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -10,10 +11,17 @@ import (
 	httpserver "vayro/backend/internal/platform/http"
 )
 
+const cookieGuestCart = "vayro_guest_cart"
+
+type CartMerger interface {
+	MergeGuestCartToUser(ctx context.Context, guestToken, userID string) error
+}
+
 type Handler struct {
 	service       *Service
 	secureCookies bool
 	googleOAuth   GoogleOAuthConfig
+	cartMerger    CartMerger
 }
 
 func NewHandler(service *Service, secureCookies bool) *Handler {
@@ -26,6 +34,22 @@ func NewHandler(service *Service, secureCookies bool) *Handler {
 func (h *Handler) WithGoogleOAuth(cfg GoogleOAuthConfig) *Handler {
 	h.googleOAuth = cfg
 	return h
+}
+
+func (h *Handler) WithCartMerger(merger CartMerger) *Handler {
+	h.cartMerger = merger
+	return h
+}
+
+func (h *Handler) mergeGuestCart(c *gin.Context, userID string) {
+	guestToken, err := c.Cookie(cookieGuestCart)
+	if err != nil || guestToken == "" {
+		return
+	}
+	if h.cartMerger != nil {
+		_ = h.cartMerger.MergeGuestCartToUser(c.Request.Context(), guestToken, userID)
+	}
+	h.clearSessionCookie(c, cookieGuestCart)
 }
 
 type registerRequest struct {
@@ -78,6 +102,7 @@ func (h *Handler) RegisterCustomer(c *gin.Context) {
 		return
 	}
 
+	h.mergeGuestCart(c, res.User.ID)
 	h.setSessionCookie(c, CookieCustomerSession, res.RawToken, res.ExpiresAt)
 	c.JSON(http.StatusCreated, customerAuthResponse{
 		User:      toUserResponse(res.User),
@@ -101,6 +126,7 @@ func (h *Handler) LoginCustomer(c *gin.Context) {
 		return
 	}
 
+	h.mergeGuestCart(c, res.User.ID)
 	h.setSessionCookie(c, CookieCustomerSession, res.RawToken, res.ExpiresAt)
 	c.JSON(http.StatusOK, customerAuthResponse{
 		User:      toUserResponse(res.User),
@@ -115,7 +141,9 @@ func (h *Handler) LogoutCustomer(c *gin.Context) {
 			return
 		}
 	}
+	// Revoke only the auth session and clear any guest cookie; NEVER mutate or delete the customer's persisted DB cart.
 	h.clearSessionCookie(c, CookieCustomerSession)
+	h.clearSessionCookie(c, cookieGuestCart)
 	c.Status(http.StatusNoContent)
 }
 

@@ -14,6 +14,7 @@ import (
 	"vayro/backend/internal/cart"
 	"vayro/backend/internal/dbgen"
 	"vayro/backend/internal/discounts"
+	"vayro/backend/internal/ledger"
 	"vayro/backend/internal/orders"
 	"vayro/backend/internal/platform/database"
 )
@@ -22,15 +23,21 @@ type Repository interface {
 	PlaceOrder(ctx context.Context, input PlaceOrderInput) (orders.OrderDetail, bool, error)
 }
 
+type LedgerRecorder interface {
+	AppendOrderBlockTx(ctx context.Context, tx pgx.Tx, snapshot ledger.OrderSnapshot) (ledger.Block, error)
+}
+
 type PostgresRepository struct {
 	pool    *pgxpool.Pool
 	queries *dbgen.Queries
+	ledger  LedgerRecorder
 }
 
-func NewRepository(pool *pgxpool.Pool, queries *dbgen.Queries) Repository {
+func NewRepository(pool *pgxpool.Pool, queries *dbgen.Queries, ledgerRecorder LedgerRecorder) Repository {
 	return &PostgresRepository{
 		pool:    pool,
 		queries: queries,
+		ledger:  ledgerRecorder,
 	}
 }
 
@@ -224,7 +231,9 @@ func (r *PostgresRepository) PlaceOrder(ctx context.Context, input PlaceOrderInp
 		}
 
 		// 6. Snapshot order line items.
+		snapshotItems := make([]ledger.OrderSnapshotItem, 0, len(cartItems))
 		for _, item := range cartItems {
+			lineTotal := item.PriceMinor * int64(item.Quantity)
 			if _, err := q.CreateOrderItem(ctx, dbgen.CreateOrderItemParams{
 				OrderID:        createdOrder.ID,
 				ProductID:      item.ProductID,
@@ -235,10 +244,17 @@ func (r *PostgresRepository) PlaceOrder(ctx context.Context, input PlaceOrderInp
 				Color:          pgtype.Text{String: item.Color, Valid: item.Color != ""},
 				UnitPriceMinor: item.PriceMinor,
 				Quantity:       item.Quantity,
-				LineTotalMinor: item.PriceMinor * int64(item.Quantity),
+				LineTotalMinor: lineTotal,
 			}); err != nil {
 				return err
 			}
+			snapshotItems = append(snapshotItems, ledger.OrderSnapshotItem{
+				VariantID:      item.VariantID.String(),
+				SKU:            item.Sku,
+				Quantity:       item.Quantity,
+				UnitPriceMinor: item.PriceMinor,
+				LineTotalMinor: lineTotal,
+			})
 		}
 
 		// 7. Snapshot shipping address.
@@ -270,6 +286,24 @@ func (r *PostgresRepository) PlaceOrder(ctx context.Context, input PlaceOrderInp
 		// 9. Mark cart converted.
 		if err := q.MarkCartConverted(ctx, cartRow.ID); err != nil {
 			return err
+		}
+
+		// 10. Atomically seal immutable order snapshot into the hash-chained ledger.
+		if r.ledger != nil {
+			if _, err := r.ledger.AppendOrderBlockTx(ctx, tx, ledger.OrderSnapshot{
+				OrderID:       createdOrder.ID.String(),
+				OrderNumber:   createdOrder.OrderNumber,
+				Email:         createdOrder.CustomerEmail,
+				Currency:      ledger.DefaultCurrency,
+				SubtotalMinor: createdOrder.SubtotalMinor,
+				DiscountMinor: createdOrder.DiscountMinor,
+				ShippingMinor: createdOrder.ShippingMinor,
+				TotalMinor:    createdOrder.TotalMinor,
+				PaymentMethod: createdOrder.PaymentMethod,
+				Items:         snapshotItems,
+			}); err != nil {
+				return err
+			}
 		}
 
 		detail, err = orders.HydrateOrderDetail(ctx, q, createdOrder)

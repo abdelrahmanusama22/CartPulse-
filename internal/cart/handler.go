@@ -94,6 +94,11 @@ func (h *Handler) resolveOwner(c *gin.Context) Owner {
 	if guestToken, err := c.Cookie(CookieGuestCart); err == nil {
 		owner.GuestToken = guestToken
 	}
+	// Prefer Principal already populated by identity.OptionalCustomer() middleware.
+	if principal, ok := identity.PrincipalFromContext(c); ok && principal.Scope == identity.ScopeCustomer {
+		owner.UserID = principal.User.ID
+		return owner
+	}
 	if h.customerAuth != nil {
 		if rawSess, err := c.Cookie(identity.CookieCustomerSession); err == nil && rawSess != "" {
 			if p, err := h.customerAuth.AuthenticateCustomer(c.Request.Context(), rawSess); err == nil {

@@ -10,6 +10,8 @@ export function BagDrawer() {
     items,
     totalCount,
     subtotalMinor,
+    cartError,
+    clearCartError,
     isBagOpen,
     isMutatingCart,
     closeBag,
@@ -75,6 +77,24 @@ export function BagDrawer() {
             />
           </div>
         </div>
+
+        {/* Cart Mutation Error Banner */}
+        {cartError && (
+          <div
+            role="alert"
+            className="px-6 py-2.5 bg-[#FDF2F2] border-b border-[#F2C6C6] flex items-center justify-between gap-3 text-[11.5px] text-[#991B1B]"
+          >
+            <span>{cartError}</span>
+            <button
+              type="button"
+              onClick={clearCartError}
+              className="text-[#991B1B] hover:opacity-70 p-0.5 cursor-pointer shrink-0"
+              aria-label="Dismiss bag error"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.6} />
+            </button>
+          </div>
+        )}
 
         {/* Items List */}
         <div className="flex-1 overflow-y-auto px-6 py-5 divide-y divide-[#E2DFD8]">
