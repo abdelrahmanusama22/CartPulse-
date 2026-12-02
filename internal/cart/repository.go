@@ -19,6 +19,7 @@ type Repository interface {
 	AddItem(ctx context.Context, owner Owner, variantID string, quantity int32) (CartResult, error)
 	UpdateItem(ctx context.Context, owner Owner, itemID string, quantity int32) (CartResult, error)
 	RemoveItem(ctx context.Context, owner Owner, itemID string) (CartResult, error)
+	MergeGuestCartToUser(ctx context.Context, guestToken, userID string) error
 }
 
 type PostgresRepository struct {
@@ -184,6 +185,44 @@ func (r *PostgresRepository) RemoveItem(ctx context.Context, owner Owner, itemID
 	return r.UpdateItem(ctx, owner, itemID, 0)
 }
 
+func (r *PostgresRepository) MergeGuestCartToUser(ctx context.Context, guestToken, userID string) error {
+	if guestToken == "" || userID == "" {
+		return nil
+	}
+	var uid pgtype.UUID
+	if err := uid.Scan(userID); err != nil {
+		return err
+	}
+
+	return database.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.queries.WithTx(tx)
+
+		guestCart, err := q.GetActiveCartByGuestToken(ctx, pgtype.Text{String: guestToken, Valid: true})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+
+		userCart, err := q.GetActiveCartByUserID(ctx, uid)
+		if errors.Is(err, pgx.ErrNoRows) {
+			userCart, err = q.CreateCart(ctx, dbgen.CreateCartParams{UserID: uid})
+			if err != nil {
+				return err
+			}
+		} else if err != nil {
+			return err
+		}
+
+		if guestCart.ID == userCart.ID {
+			return nil
+		}
+
+		return mergeGuestItemsTx(ctx, q, guestCart.ID, userCart.ID)
+	})
+}
+
 func (r *PostgresRepository) resolveExistingCartTx(ctx context.Context, q *dbgen.Queries, owner Owner) (dbgen.Cart, bool, error) {
 	if owner.UserID != "" {
 		var uid pgtype.UUID
@@ -196,7 +235,10 @@ func (r *PostgresRepository) resolveExistingCartTx(ctx context.Context, q *dbgen
 			return dbgen.Cart{}, false, err
 		}
 
+		clearGuest := false
 		if owner.GuestToken != "" {
+			// Always clear any guest cookie once a customer is authenticated so stale tokens never linger.
+			clearGuest = true
 			guestCart, gErr := q.GetActiveCartByGuestToken(ctx, pgtype.Text{String: owner.GuestToken, Valid: true})
 			if gErr == nil {
 				if !hasUserCart {
@@ -216,15 +258,15 @@ func (r *PostgresRepository) resolveExistingCartTx(ctx context.Context, q *dbgen
 		}
 
 		if hasUserCart {
-			return userCart, false, nil
+			return userCart, clearGuest, nil
 		}
-		return dbgen.Cart{}, false, nil
+		return dbgen.Cart{}, clearGuest, nil
 	}
 
 	if owner.GuestToken != "" {
 		guestCart, err := q.GetActiveCartByGuestToken(ctx, pgtype.Text{String: owner.GuestToken, Valid: true})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return dbgen.Cart{}, false, nil
+			return dbgen.Cart{}, true, nil
 		}
 		return guestCart, false, err
 	}
@@ -250,18 +292,15 @@ func (r *PostgresRepository) resolveOrCreateCartTx(ctx context.Context, q *dbgen
 		return created, "", clearGuest, err
 	}
 
-	token := owner.GuestToken
-	newToken := ""
-	if token == "" {
-		buf := make([]byte, 24)
-		if _, err := rand.Read(buf); err != nil {
-			return dbgen.Cart{}, "", false, err
-		}
-		token = base64.RawURLEncoding.EncodeToString(buf)
-		newToken = token
+	// Always mint a fresh cryptographic guest token whenever no active guest cart exists
+	// so previously converted/merged guest cookies never collide with historical rows.
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return dbgen.Cart{}, "", false, err
 	}
+	newToken := base64.RawURLEncoding.EncodeToString(buf)
 	created, err := q.CreateCart(ctx, dbgen.CreateCartParams{
-		GuestToken: pgtype.Text{String: token, Valid: true},
+		GuestToken: pgtype.Text{String: newToken, Valid: true},
 	})
 	return created, newToken, false, err
 }
@@ -296,7 +335,10 @@ func mergeGuestItemsTx(ctx context.Context, q *dbgen.Queries, guestCartID, userC
 			}
 		}
 	}
-	return q.MarkCartConverted(ctx, guestCartID)
+	if err := q.ClearCartItems(ctx, guestCartID); err != nil {
+		return err
+	}
+	return q.MarkCartMerged(ctx, guestCartID)
 }
 
 func (r *PostgresRepository) buildCartTx(ctx context.Context, q *dbgen.Queries, cartID pgtype.UUID) (Cart, error) {

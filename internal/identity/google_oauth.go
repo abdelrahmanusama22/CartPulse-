@@ -128,6 +128,7 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 		return
 	}
 
+	h.mergeGuestCart(c, res.User.ID)
 	h.setSessionCookie(c, CookieCustomerSession, res.RawToken, res.ExpiresAt)
 	c.Redirect(http.StatusFound, h.frontendURL()+"/account")
 }

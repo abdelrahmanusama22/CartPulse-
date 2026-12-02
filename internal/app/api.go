@@ -20,6 +20,7 @@ import (
 	"vayro/backend/internal/discounts"
 	"vayro/backend/internal/identity"
 	"vayro/backend/internal/inventory"
+	"vayro/backend/internal/ledger"
 	"vayro/backend/internal/orders"
 	"vayro/backend/internal/platform/config"
 	"vayro/backend/internal/platform/database"
@@ -63,6 +64,7 @@ func RunAPI(ctx context.Context) error {
 	var customersHandler *customers.Handler
 	var reportingHandler *reporting.Handler
 	var storeHandler *store.Handler
+	var ledgerHandler *ledger.Handler
 	var identityService *identity.Service
 	var identityHandler *identity.Handler
 
@@ -104,8 +106,22 @@ func RunAPI(ctx context.Context) error {
 		cartService := cart.NewService(cartRepository)
 		cartHandler = cart.NewHandler(cartService, identityService, secureCookies)
 
-		// Initialize Checkout Module
-		checkoutRepository := checkout.NewRepository(pool, queries)
+		// Wire eager guest-to-customer cart merge into auth handlers (login, register, Google OAuth)
+		identityHandler.WithCartMerger(cartService)
+
+		// Initialize Tamper-Evident Order Ledger Module
+		ledgerRepository := ledger.NewRepository(pool)
+		ledgerService := ledger.NewService(ledgerRepository, cfg.LedgerSigningSecret)
+		ledgerHandler = ledger.NewHandler(ledgerService)
+
+		if sealed, backfillErr := ledgerService.BackfillUnrecordedOrders(ctx); backfillErr != nil {
+			log.Warn("ledger_backfill_skipped", "error", backfillErr)
+		} else if sealed > 0 {
+			log.Info("ledger_backfill_completed", "sealed_blocks", sealed)
+		}
+
+		// Initialize Checkout Module (atomically seals every new order into the ledger)
+		checkoutRepository := checkout.NewRepository(pool, queries, ledgerService)
 		checkoutService := checkout.NewService(checkoutRepository)
 		checkoutHandler = checkout.NewHandler(checkoutService, identityService)
 
@@ -155,7 +171,7 @@ func RunAPI(ctx context.Context) error {
 		inventory.RegisterRoutes(router, inventoryHandler, identityService)
 	}
 	if cartHandler != nil {
-		cart.RegisterRoutes(router, cartHandler)
+		cart.RegisterRoutes(router, cartHandler, identityService)
 	}
 	if checkoutHandler != nil {
 		checkout.RegisterRoutes(router, checkoutHandler)
@@ -174,6 +190,9 @@ func RunAPI(ctx context.Context) error {
 	}
 	if storeHandler != nil {
 		store.RegisterRoutes(router, storeHandler, identityService)
+	}
+	if ledgerHandler != nil && identityService != nil {
+		ledger.RegisterRoutes(router, ledgerHandler, identityService)
 	}
 
 	server := &http.Server{

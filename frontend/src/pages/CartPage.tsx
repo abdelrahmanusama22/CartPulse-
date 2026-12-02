@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Lock, Minus, Plus, RotateCcw, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lock, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { useBag } from '../context/BagContext';
 import { resolveItemImage } from '../api/cart';
 import { useValidateStorefrontDiscount } from '../api/adminInsights';
@@ -18,6 +18,8 @@ export function CartPage() {
     setPromoCode,
     appliedDiscount,
     setAppliedDiscount,
+    cartError,
+    clearCartError,
     isLoadingCart,
     isMutatingCart,
     updateQuantity,
@@ -31,6 +33,13 @@ export function CartPage() {
       ? { type: 'ok', text: `${appliedDiscount.code} applied (${appliedDiscount.label}).` }
       : null
   );
+
+  useEffect(() => {
+    if (!appliedDiscount && !promoCode) {
+      setPromoInput('');
+      setPromoMessage(null);
+    }
+  }, [appliedDiscount, promoCode]);
 
   const { data: storeConfig } = useStorefrontConfig();
   const cfg = storeConfig ?? DEFAULT_STOREFRONT_CONFIG;
@@ -131,6 +140,23 @@ export function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left Column: Shipping Banner + Items */}
           <div className="lg:col-span-7">
+            {cartError && (
+              <div
+                role="alert"
+                className="mb-5 px-4 py-3 bg-[#FDF2F2] border border-[#F2C6C6] flex items-center justify-between gap-3 text-[12px] text-[#991B1B]"
+              >
+                <span>{cartError}</span>
+                <button
+                  type="button"
+                  onClick={clearCartError}
+                  className="text-[#991B1B] hover:opacity-70 p-0.5 cursor-pointer shrink-0"
+                  aria-label="Dismiss bag error"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={1.6} />
+                </button>
+              </div>
+            )}
+
             {/* Free Shipping Progress Banner */}
             <div className="bg-[#ECEEE7] border border-[#DCE0D5] px-5 py-4 mb-6">
               <div className="flex items-center gap-2 text-[12px] text-[#2F4A36] mb-2.5">

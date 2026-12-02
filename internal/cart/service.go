@@ -51,3 +51,12 @@ func (s *Service) RemoveItem(ctx context.Context, owner Owner, itemID string) (C
 	}
 	return s.repo.RemoveItem(ctx, owner, strings.TrimSpace(itemID))
 }
+
+func (s *Service) MergeGuestCartToUser(ctx context.Context, guestToken, userID string) error {
+	guestToken = strings.TrimSpace(guestToken)
+	userID = strings.TrimSpace(userID)
+	if guestToken == "" || userID == "" {
+		return nil
+	}
+	return s.repo.MergeGuestCartToUser(ctx, guestToken, userID)
+}

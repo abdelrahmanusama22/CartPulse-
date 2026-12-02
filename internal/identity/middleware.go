@@ -21,6 +21,28 @@ func PrincipalFromContext(c *gin.Context) (Principal, bool) {
 	return p, ok
 }
 
+// OptionalCustomer attaches the authenticated customer Principal to the Gin context
+// when a valid vayro_customer_session cookie is present, and allows anonymous guests
+// to proceed when no valid session exists. If an authenticated caller sends a mismatched
+// X-CSRF-Token header on a mutating request, it rejects the request with 403 CSRF_INVALID.
+func (s *Service) OptionalCustomer() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		rawToken, err := c.Cookie(CookieCustomerSession)
+		if err == nil && rawToken != "" {
+			if principal, authErr := s.AuthenticateCustomer(c.Request.Context(), rawToken); authErr == nil {
+				if isMutatingMethod(c.Request.Method) {
+					if provided := c.GetHeader(HeaderCSRFToken); provided != "" && !verifyCSRFToken(provided, principal.CSRFToken) {
+						httpserver.WriteError(c, http.StatusForbidden, "CSRF_INVALID", "Invalid CSRF token.")
+						return
+					}
+				}
+				c.Set(contextPrincipalKey, principal)
+			}
+		}
+		c.Next()
+	}
+}
+
 // RequireCustomer enforces a valid customer session cookie and validates X-CSRF-Token on mutating requests.
 func (s *Service) RequireCustomer() gin.HandlerFunc {
 	return func(c *gin.Context) {

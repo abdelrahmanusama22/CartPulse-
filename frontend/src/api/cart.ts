@@ -151,14 +151,16 @@ export function resolveItemImage(item: Pick<ServerCartItem, 'primary_image_url' 
   return '/images/essential-boxy-tee.jpg';
 }
 
-export function useServerCart() {
+export function useServerCart(enabled = true) {
   return useQuery({
     queryKey: ['storefront', 'cart'],
     queryFn: async () => {
       const { data } = await apiClient.get<ServerCart>('/storefront/cart');
       return data;
     },
-    staleTime: 15_000,
+    enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
     retry: 0,
   });
 }
