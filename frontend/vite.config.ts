@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    // "@/core/...", "@/modules/..." -> src/ (mirrors "paths" in tsconfig.app.json)
+    alias: { '@': '/src' },
+  },
   server: {
     port: 5173,
     proxy: {
