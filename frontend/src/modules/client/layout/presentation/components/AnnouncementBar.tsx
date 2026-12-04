@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../../api/storeConfig';
-import { formatEGP } from '../../lib/format';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { formatEGP } from '@/core/utils';
 
 export function AnnouncementBar() {
   const { data } = useStorefrontConfig();

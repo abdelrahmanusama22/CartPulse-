@@ -1,7 +1,8 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
-import { useStorefrontOrder, type OrderDetail } from '../api/cart';
-import { formatEGP } from '../lib/format';
+import { useStorefrontOrder } from '../hooks/useCheckout';
+import type { OrderDetail } from '@/core/domain';
+import { formatEGP } from '@/core/utils';
 
 export function OrderConfirmationPage() {
   const { orderNumber } = useParams<{ orderNumber: string }>();

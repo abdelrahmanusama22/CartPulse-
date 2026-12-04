@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronDown, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
-import { useStorefrontProducts } from '../api/catalog';
-import { extractErrorMessage } from '../api/client';
-import { ProductCard } from '../components/product/ProductCard';
-import { getProductPresentation, inferCategoryTab } from '../lib/format';
-import type { CategoryTab, SortOption } from '../types/catalog';
+import { useStorefrontProducts } from '../hooks/useCatalog';
+import { extractErrorMessage } from '@/core/network';
+import { ProductCard } from '../components/ProductCard';
+import { getProductPresentation, inferCategoryTab } from '../../domain/productPresentation';
+import type { CategoryTab, SortOption } from '../../domain/entities';
 
 const CATEGORY_TABS: CategoryTab[] = [
   'All pieces',

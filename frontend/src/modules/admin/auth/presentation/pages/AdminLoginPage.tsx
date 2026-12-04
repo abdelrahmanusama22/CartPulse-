@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { extractErrorMessage, extractFieldErrors } from '../../api/client';
+import { useStaffAuth } from '../context/StaffAuthContext';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
 
 export function AdminLoginPage() {
-  const { staff, isLoadingStaff, loginStaff } = useAuth();
+  const { staff, isLoadingStaff, loginStaff } = useStaffAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');

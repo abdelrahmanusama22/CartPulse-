@@ -7,8 +7,9 @@ import {
   ShieldCheck,
   ShieldQuestion,
 } from 'lucide-react';
-import { useVerifyAdminOrder, type OrderVerificationResult } from '../../api/adminLedger';
-import { extractErrorMessage } from '../../api/client';
+import { useVerifyAdminOrder } from '../hooks/useLedger';
+import type { OrderVerificationResult } from '../../domain/entities';
+import { extractErrorMessage } from '@/core/network';
 
 interface LedgerProofPanelProps {
   orderId: string;

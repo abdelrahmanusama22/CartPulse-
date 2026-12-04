@@ -12,10 +12,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useAdminProducts } from '../../api/adminCatalog';
-import { useAdminOrders } from '../../api/cart';
-import { useAdminCustomers } from '../../api/adminInsights';
-import { formatEGP } from '../../lib/format';
+import { useAdminProducts } from '@/modules/admin/products';
+import { useAdminOrders } from '@/modules/admin/orders';
+import { useAdminCustomers } from '@/modules/admin/customers';
+import { formatEGP } from '@/core/utils';
 
 interface AdminCommandPaletteProps {
   open: boolean;

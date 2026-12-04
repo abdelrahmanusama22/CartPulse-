@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Lock, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { useBag } from '../context/BagContext';
-import { resolveItemImage } from '../api/cart';
-import { useValidateStorefrontDiscount } from '../api/adminInsights';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
-import { extractErrorMessage } from '../api/client';
-import { formatEGP } from '../lib/format';
+import { resolveItemImage } from '../../domain/resolveItemImage';
+import { useValidateStorefrontDiscount } from '../hooks/useCart';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { extractErrorMessage } from '@/core/network';
+import { formatEGP } from '@/core/utils';
 
 export function CartPage() {
   const {

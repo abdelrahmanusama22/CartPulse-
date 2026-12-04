@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Minus, Plus } from 'lucide-react';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
-import { formatEGP } from '../lib/format';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { formatEGP } from '@/core/utils';
 
 interface FaqItem {
   id: string;

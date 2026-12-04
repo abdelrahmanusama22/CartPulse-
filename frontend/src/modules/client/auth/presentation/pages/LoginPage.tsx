@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { extractErrorMessage, extractFieldErrors } from '../api/client';
-import { GoogleAuthButton } from '../components/auth/GoogleAuthButton';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 
 function getOAuthErrorMessage(code: string | null): string | null {
   if (code === 'google_not_configured') {
@@ -16,7 +16,7 @@ function getOAuthErrorMessage(code: string | null): string | null {
 }
 
 export function LoginPage() {
-  const { customer, isLoadingCustomer, loginCustomer } = useAuth();
+  const { customer, isLoadingCustomer, loginCustomer } = useCustomerAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 

@@ -13,19 +13,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import {
-  useAdminOrderDetail,
-  useAdminOrders,
-  useUpdateAdminOrderStatus,
-  type FulfillmentStatus,
-  type PaymentStatus,
-} from '../../api/cart';
-import { useVerifyAdminChain, type ChainVerificationResult } from '../../api/adminLedger';
-import { extractErrorMessage } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import { LedgerProofPanel } from '../../components/admin/LedgerProofPanel';
-import { LedgerChainModal } from '../../components/admin/LedgerChainModal';
-import { formatEGP } from '../../lib/format';
+import { useAdminOrderDetail, useAdminOrders, useUpdateAdminOrderStatus } from '../hooks/useAdminOrders';
+import type { FulfillmentStatus, PaymentStatus } from '@/core/domain';
+import { useVerifyAdminChain, type ChainVerificationResult } from '@/modules/admin/ledger';
+import { extractErrorMessage } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { LedgerProofPanel } from '@/modules/admin/ledger';
+import { LedgerChainModal } from '@/modules/admin/ledger';
+import { formatEGP } from '@/core/utils';
 
 type OrderTab = 'all' | FulfillmentStatus;
 

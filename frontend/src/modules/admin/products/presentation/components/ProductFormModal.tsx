@@ -1,19 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Archive, Check, ChevronDown, ImagePlus, X } from 'lucide-react';
-import {
-  useAdminCategories,
-  useAdminCollections,
-  useArchiveAdminProduct,
-  useCreateAdminProduct,
-  useUpdateAdminProduct,
-} from '../../api/adminCatalog';
-import { extractErrorMessage, extractFieldErrors } from '../../api/client';
-import type { AdminProduct, AdminProductStatus } from '../../types/catalog';
-import {
-  GarmentIllustration,
-  inferGarmentKind,
-  type GarmentKind,
-} from './GarmentIllustration';
+import { useAdminCategories, useAdminCollections, useArchiveAdminProduct, useCreateAdminProduct, useUpdateAdminProduct } from '../hooks/useAdminProducts';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import type { AdminProduct, AdminProductStatus } from '../../domain/entities';
+import { GarmentIllustration, inferGarmentKind, type GarmentKind } from './GarmentIllustration';
 
 interface ProductFormModalProps {
   open: boolean;

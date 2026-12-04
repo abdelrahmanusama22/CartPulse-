@@ -8,16 +8,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  useAddCartItem,
-  useRemoveCartItem,
-  useServerCart,
-  useUpdateCartItem,
-  type ServerCartItem,
-} from '../api/cart';
-import { extractErrorMessage } from '../api/client';
-import type { DiscountValidationResponse } from '../api/adminInsights';
-import { useAuth } from './AuthContext';
+import { useAddCartItem, useRemoveCartItem, useServerCart, useUpdateCartItem } from '../hooks/useCart';
+import type { ServerCartItem } from '../../domain/entities';
+import { extractErrorMessage } from '@/core/network';
+import type { DiscountValidationResponse } from '../../domain/entities';
+import { useCustomerAuth } from '@/modules/client/auth';
 
 interface BagContextValue {
   items: ServerCartItem[];
@@ -58,7 +53,7 @@ function readWishlist(): string[] {
 }
 
 export function BagProvider({ children }: { children: ReactNode }) {
-  const { customer, isLoadingCustomer } = useAuth();
+  const { customer, isLoadingCustomer } = useCustomerAuth();
   const {
     data: cart,
     isLoading: isQueryLoading,

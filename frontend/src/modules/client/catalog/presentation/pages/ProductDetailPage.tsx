@@ -9,14 +9,16 @@ import {
   RotateCcw,
   Truck,
 } from 'lucide-react';
-import { useProductBySlug, useStorefrontProducts } from '../api/catalog';
-import { extractErrorMessage } from '../api/client';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
-import { AccordionItem } from '../components/product/AccordionItem';
-import { ProductCard } from '../components/product/ProductCard';
-import { SizeGuideModal } from '../components/product/SizeGuideModal';
-import { useBag } from '../context/BagContext';
-import { formatEGP, getProductPresentation } from '../lib/format';
+import { useProductBySlug, useStorefrontProducts } from '../hooks/useCatalog';
+import { extractErrorMessage } from '@/core/network';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { AccordionItem } from '../components/AccordionItem';
+import { ProductCard } from '../components/ProductCard';
+import { SizeGuideModal } from '../components/SizeGuideModal';
+import { useBag } from '@/modules/client/cart';
+import { formatEGP } from '@/core/utils';
+import { getProductPresentation } from '../../domain/productPresentation';
 
 export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();

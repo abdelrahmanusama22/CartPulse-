@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Lock, ShoppingBag } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useBag } from '../context/BagContext';
-import { resolveItemImage, usePlaceOrder, type PaymentMethod } from '../api/cart';
-import { useValidateStorefrontDiscount } from '../api/adminInsights';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
-import { extractErrorMessage, extractFieldErrors } from '../api/client';
-import { formatEGP } from '../lib/format';
-import { EGYPT_CITIES, readSavedAddress } from '../lib/savedAddress';
+import { useCustomerAuth } from '@/modules/client/auth';
+import { useBag } from '@/modules/client/cart';
+import { resolveItemImage } from '@/modules/client/cart';
+import { usePlaceOrder } from '../hooks/useCheckout';
+import type { PaymentMethod } from '@/core/domain';
+import { useValidateStorefrontDiscount } from '@/modules/client/cart';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import { formatEGP } from '@/core/utils';
+import { EGYPT_CITIES, savedAddressRepository } from '@/modules/client/account';
 
 function formatCardNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 16);
@@ -29,7 +32,7 @@ function createIdempotencyKey(): string {
 }
 
 export function CheckoutPage() {
-  const { customer } = useAuth();
+  const { customer } = useCustomerAuth();
   const {
     items,
     subtotalMinor,
@@ -74,7 +77,7 @@ export function CheckoutPage() {
 
   // Prefill from saved default address & signed-in customer profile
   useEffect(() => {
-    const saved = readSavedAddress(customer?.id);
+    const saved = savedAddressRepository.read(customer?.id);
     if (saved) {
       setFirstName((prev) => prev || saved.first_name);
       setLastName((prev) => prev || saved.last_name);

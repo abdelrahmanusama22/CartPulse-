@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronDown, CreditCard, Store, Truck } from 'lucide-react';
-import {
-  useAdminStoreSettings,
-  useUpdateAdminStoreSettings,
-} from '../../api/storeConfig';
-import { extractErrorMessage, extractFieldErrors } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
+import { useAdminStoreSettings, useUpdateAdminStoreSettings } from '../hooks/useStoreSettings';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
 
 export function AdminSettingsPage() {
   const { data: settings, isLoading, isError, error, refetch } = useAdminStoreSettings();

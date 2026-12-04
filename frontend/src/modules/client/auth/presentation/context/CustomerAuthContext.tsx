@@ -8,51 +8,31 @@ import {
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  fetchCustomerMeApi,
-  fetchStaffMeApi,
-  loginCustomerApi,
-  loginStaffApi,
-  logoutCustomerApi,
-  logoutStaffApi,
-  registerCustomerApi,
-  type AuthUser,
-  type LoginPayload,
-  type RegisterPayload,
-} from '../api/auth';
-import { setCSRFToken } from '../api/client';
+import type { AuthUser, LoginPayload } from '@/core/domain';
+import { setCSRFToken } from '@/core/network';
+import type { RegisterPayload } from '../../domain/entities';
+import { customerAuthRepository } from '../../di';
 
-export interface StaffSessionUser {
-  user: AuthUser;
-  role: string;
-  permissions: string[];
-}
-
-interface AuthContextValue {
+interface CustomerAuthContextValue {
   customer: AuthUser | null;
-  staff: StaffSessionUser | null;
   isLoadingCustomer: boolean;
-  isLoadingStaff: boolean;
   loginCustomer: (payload: LoginPayload) => Promise<AuthUser>;
   registerCustomer: (payload: RegisterPayload) => Promise<AuthUser>;
   logoutCustomer: () => Promise<void>;
-  loginStaff: (payload: LoginPayload) => Promise<StaffSessionUser>;
-  logoutStaff: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [customer, setCustomer] = useState<AuthUser | null>(null);
-  const [staff, setStaff] = useState<StaffSessionUser | null>(null);
   const [isLoadingCustomer, setIsLoadingCustomer] = useState(true);
-  const [isLoadingStaff, setIsLoadingStaff] = useState(true);
 
   useEffect(() => {
     let active = true;
 
-    fetchCustomerMeApi()
+    customerAuthRepository
+      .me()
       .then((res) => {
         if (!active) return;
         setCustomer(res.user);
@@ -67,25 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setIsLoadingCustomer(false);
       });
 
-    fetchStaffMeApi()
-      .then((res) => {
-        if (!active) return;
-        setStaff({
-          user: res.user,
-          role: res.role,
-          permissions: res.permissions ?? [],
-        });
-        setCSRFToken('staff', res.csrf_token);
-      })
-      .catch(() => {
-        if (!active) return;
-        setStaff(null);
-        setCSRFToken('staff', null);
-      })
-      .finally(() => {
-        if (active) setIsLoadingStaff(false);
-      });
-
     return () => {
       active = false;
     };
@@ -93,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginCustomer = useCallback(
     async (payload: LoginPayload) => {
-      const res = await loginCustomerApi(payload);
+      const res = await customerAuthRepository.login(payload);
       setCSRFToken('customer', res.csrf_token);
       setCustomer(res.user);
       await queryClient.invalidateQueries({ queryKey: ['storefront', 'cart'] });
@@ -105,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const registerCustomer = useCallback(
     async (payload: RegisterPayload) => {
-      const res = await registerCustomerApi(payload);
+      const res = await customerAuthRepository.register(payload);
       setCSRFToken('customer', res.csrf_token);
       setCustomer(res.user);
       await queryClient.invalidateQueries({ queryKey: ['storefront', 'cart'] });
@@ -117,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutCustomer = useCallback(async () => {
     try {
-      await logoutCustomerApi();
+      await customerAuthRepository.logout();
     } finally {
       setCSRFToken('customer', null);
       setCustomer(null);
@@ -127,59 +88,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient]);
 
-  const loginStaff = useCallback(async (payload: LoginPayload) => {
-    const res = await loginStaffApi(payload);
-    setCSRFToken('staff', res.csrf_token);
-    const nextStaff: StaffSessionUser = {
-      user: res.user,
-      role: res.role,
-      permissions: res.permissions ?? [],
-    };
-    setStaff(nextStaff);
-    return nextStaff;
-  }, []);
-
-  const logoutStaff = useCallback(async () => {
-    try {
-      await logoutStaffApi();
-    } finally {
-      setCSRFToken('staff', null);
-      setStaff(null);
-    }
-  }, []);
-
-  const value = useMemo<AuthContextValue>(
+  const value = useMemo<CustomerAuthContextValue>(
     () => ({
       customer,
-      staff,
       isLoadingCustomer,
-      isLoadingStaff,
       loginCustomer,
       registerCustomer,
       logoutCustomer,
-      loginStaff,
-      logoutStaff,
     }),
-    [
-      customer,
-      staff,
-      isLoadingCustomer,
-      isLoadingStaff,
-      loginCustomer,
-      registerCustomer,
-      logoutCustomer,
-      loginStaff,
-      logoutStaff,
-    ]
+    [customer, isLoadingCustomer, loginCustomer, registerCustomer, logoutCustomer]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <CustomerAuthContext.Provider value={value}>{children}</CustomerAuthContext.Provider>;
 }
 
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
+export function useCustomerAuth(): CustomerAuthContextValue {
+  const ctx = useContext(CustomerAuthContext);
   if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
+    throw new Error('useCustomerAuth must be used inside CustomerAuthProvider');
   }
   return ctx;
 }

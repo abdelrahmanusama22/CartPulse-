@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Box, Check, Pencil, Search, X } from 'lucide-react';
-import { useAdminInventory, type AdminInventoryItem } from '../../api/adminInsights';
-import { useAdjustVariantInventory } from '../../api/adminCatalog';
-import { extractErrorMessage } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import {
-  GarmentIllustration,
-  inferGarmentKind,
-} from '../../components/admin/GarmentIllustration';
+import { useAdminInventory } from '../hooks/useInventory';
+import type { AdminInventoryItem } from '../../domain/entities';
+import { useAdjustVariantInventory } from '../hooks/useInventory';
+import { extractErrorMessage } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { GarmentIllustration, inferGarmentKind } from '@/modules/admin/products';
 
 export function AdminInventoryPage() {
   const { data: items = [], isLoading, isError, error, refetch } = useAdminInventory();

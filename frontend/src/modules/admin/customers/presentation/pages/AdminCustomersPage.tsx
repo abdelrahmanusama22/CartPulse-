@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, Search, Users } from 'lucide-react';
-import { useAdminCustomers } from '../../api/adminInsights';
-import { extractErrorMessage } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import { formatEGP } from '../../lib/format';
+import { useAdminCustomers } from '../hooks/useAdminCustomers';
+import { extractErrorMessage } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { formatEGP } from '@/core/utils';
 
 const AVATAR_TONES = [
   'bg-[#E6E2D8] text-[#5C5954]',

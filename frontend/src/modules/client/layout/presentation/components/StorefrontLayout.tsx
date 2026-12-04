@@ -4,7 +4,7 @@ import { AnnouncementBar } from './AnnouncementBar';
 import { Navbar } from './Navbar';
 import { NewsletterStrip } from './NewsletterStrip';
 import { Footer } from './Footer';
-import { BagDrawer } from './BagDrawer';
+import { BagDrawer } from '@/modules/client/cart';
 
 export function StorefrontLayout() {
   const { pathname, hash } = useLocation();

@@ -11,22 +11,19 @@ import {
   Package,
   Trash2,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useBag } from '../context/BagContext';
-import { useAccountOrders } from '../api/cart';
-import { useStorefrontProducts } from '../api/catalog';
-import { formatEGP, getProductPresentation } from '../lib/format';
-import {
-  EGYPT_CITIES,
-  readSavedAddress,
-  writeSavedAddress,
-  type SavedAddress,
-} from '../lib/savedAddress';
+import { useCustomerAuth } from '@/modules/client/auth';
+import { useBag } from '@/modules/client/cart';
+import { useAccountOrders } from '../hooks/useAccountOrders';
+import { useStorefrontProducts } from '@/modules/client/catalog';
+import { formatEGP } from '@/core/utils';
+import { getProductPresentation } from '@/modules/client/catalog';
+import { EGYPT_CITIES, type SavedAddress } from '../../domain/entities';
+import { savedAddressRepository } from '../../di';
 
 type AccountTab = 'orders' | 'saved' | 'address';
 
 export function AccountPage() {
-  const { customer, isLoadingCustomer, logoutCustomer } = useAuth();
+  const { customer, isLoadingCustomer, logoutCustomer } = useCustomerAuth();
   const { wishlistIds, toggleWishlist } = useBag();
   const navigate = useNavigate();
 
@@ -52,7 +49,7 @@ export function AccountPage() {
   // Hydrate saved address (falling back to customer name or most recent order address)
   useEffect(() => {
     if (!customer) return;
-    const saved = readSavedAddress(customer.id);
+    const saved = savedAddressRepository.read(customer.id);
     if (saved) {
       setAddressForm(saved);
       return;
@@ -122,7 +119,7 @@ export function AccountPage() {
       return;
     }
 
-    writeSavedAddress(
+    savedAddressRepository.write(
       {
         first_name: addressForm.first_name.trim(),
         last_name: addressForm.last_name.trim(),

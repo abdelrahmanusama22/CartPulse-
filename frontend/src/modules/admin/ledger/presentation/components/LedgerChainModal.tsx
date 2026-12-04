@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type { ChainVerificationResult } from '../../api/adminLedger';
+import type { ChainVerificationResult } from '../../domain/entities';
 
 interface LedgerChainModalProps {
   open: boolean;

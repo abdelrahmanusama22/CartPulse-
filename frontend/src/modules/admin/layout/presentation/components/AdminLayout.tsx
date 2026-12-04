@@ -17,9 +17,9 @@ import {
   TicketPercent,
   Users,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useAdminOrders } from '../../api/cart';
-import { useAdminOverview } from '../../api/adminInsights';
+import { useStaffAuth } from '@/modules/admin/auth';
+import { useAdminOrders } from '@/modules/admin/orders';
+import { useAdminOverview } from '@/modules/admin/dashboard';
 import { AdminCommandPalette } from './AdminCommandPalette';
 
 interface AdminLayoutProps {
@@ -38,7 +38,7 @@ const RAIL_ITEMS = [
 ];
 
 export function AdminLayout({ breadcrumb, children, onGlobalSearch }: AdminLayoutProps) {
-  const { staff, isLoadingStaff, logoutStaff } = useAuth();
+  const { staff, isLoadingStaff, logoutStaff } = useStaffAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);

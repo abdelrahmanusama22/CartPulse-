@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { extractErrorMessage, extractFieldErrors } from '../api/client';
-import { GoogleAuthButton } from '../components/auth/GoogleAuthButton';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 
 export function RegisterPage() {
-  const { customer, isLoadingCustomer, registerCustomer } = useAuth();
+  const { customer, isLoadingCustomer, registerCustomer } = useCustomerAuth();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');

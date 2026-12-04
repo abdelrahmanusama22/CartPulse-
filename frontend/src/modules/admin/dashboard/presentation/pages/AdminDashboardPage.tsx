@@ -10,18 +10,12 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import {
-  useAdminOverview,
-  type CategorySales,
-  type DailyRevenuePoint,
-} from '../../api/adminInsights';
-import { extractErrorMessage } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import {
-  GarmentIllustration,
-  inferGarmentKind,
-} from '../../components/admin/GarmentIllustration';
-import { formatEGP } from '../../lib/format';
+import { useAdminOverview } from '../hooks/useAdminOverview';
+import type { CategorySales, DailyRevenuePoint } from '../../domain/entities';
+import { extractErrorMessage } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { GarmentIllustration, inferGarmentKind } from '@/modules/admin/products';
+import { formatEGP } from '@/core/utils';
 
 const DONUT_COLORS = ['#3B4FE4', '#8692E8', '#B8BFE9', '#DDD9D0', '#A5A096'];
 

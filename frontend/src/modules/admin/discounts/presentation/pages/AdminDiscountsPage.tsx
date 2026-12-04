@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Copy, Plus, TicketPercent, X } from 'lucide-react';
-import {
-  useAdminDiscounts,
-  useCreateAdminDiscount,
-  useToggleDiscountStatus,
-} from '../../api/adminInsights';
-import { extractErrorMessage, extractFieldErrors } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import { formatEGP } from '../../lib/format';
+import { useAdminDiscounts, useCreateAdminDiscount, useToggleDiscountStatus } from '../hooks/useAdminDiscounts';
+import { extractErrorMessage, extractFieldErrors } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { formatEGP } from '@/core/utils';
 
 export function AdminDiscountsPage() {
   const { data: discounts = [], isLoading, isError, error } = useAdminDiscounts();

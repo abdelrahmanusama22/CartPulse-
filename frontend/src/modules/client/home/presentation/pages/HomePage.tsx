@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, RefreshCw, RotateCcw, Truck } from 'lucide-react';
-import { useStorefrontProducts } from '../api/catalog';
-import { extractErrorMessage } from '../api/client';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
-import { ProductCard } from '../components/product/ProductCard';
-import { formatEGP } from '../lib/format';
+import { useStorefrontProducts } from '@/modules/client/catalog';
+import { extractErrorMessage } from '@/core/network';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { ProductCard } from '@/modules/client/catalog';
+import { formatEGP } from '@/core/utils';
 
 const CATEGORY_CARDS = [
   {

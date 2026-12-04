@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
-import type { Product } from '../../types/catalog';
-import { formatEGP, getProductPresentation } from '../../lib/format';
-import { useBag } from '../../context/BagContext';
+import type { Product } from '@/core/domain';
+import { formatEGP } from '@/core/utils';
+import { getProductPresentation } from '../../domain/productPresentation';
+import { useBag } from '@/modules/client/cart';
 
 interface ProductCardProps {
   product: Product;

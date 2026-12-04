@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../api/storeConfig';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
 
 interface LegalPageProps {
   variant: 'privacy' | 'terms';

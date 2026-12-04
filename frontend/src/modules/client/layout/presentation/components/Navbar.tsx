@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, User, X } from 'lucide-react';
-import { useBag } from '../../context/BagContext';
-import { useAuth } from '../../context/AuthContext';
+import { useBag } from '@/modules/client/cart';
+import { useCustomerAuth } from '@/modules/client/auth';
 
 const NAV_LINKS = [
   { label: 'New in', to: '/shop?sort=newest', key: 'new' },
@@ -13,7 +13,7 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const { totalCount, openBag } = useBag();
-  const { customer } = useAuth();
+  const { customer } = useCustomerAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);

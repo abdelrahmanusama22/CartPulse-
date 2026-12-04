@@ -11,16 +11,13 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useAdminCategories, useAdminProducts } from '../../api/adminCatalog';
-import { extractErrorMessage } from '../../api/client';
-import { AdminLayout } from '../../components/admin/AdminLayout';
-import {
-  GarmentIllustration,
-  inferGarmentKind,
-} from '../../components/admin/GarmentIllustration';
-import { ProductFormModal } from '../../components/admin/ProductFormModal';
-import { formatEGP } from '../../lib/format';
-import type { AdminProduct } from '../../types/catalog';
+import { useAdminCategories, useAdminProducts } from '../hooks/useAdminProducts';
+import { extractErrorMessage } from '@/core/network';
+import { AdminLayout } from '@/modules/admin/layout';
+import { GarmentIllustration, inferGarmentKind } from '../components/GarmentIllustration';
+import { ProductFormModal } from '../components/ProductFormModal';
+import { formatEGP } from '@/core/utils';
+import type { AdminProduct } from '../../domain/entities';
 
 type StatusTab = 'all' | 'active' | 'draft' | 'archived';
 type AdminSort = 'newest' | 'price_asc' | 'price_desc';

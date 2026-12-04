@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { useBag } from '../../context/BagContext';
-import { resolveItemImage } from '../../api/cart';
-import { DEFAULT_STOREFRONT_CONFIG, useStorefrontConfig } from '../../api/storeConfig';
-import { formatEGP } from '../../lib/format';
+import { useBag } from '../context/BagContext';
+import { resolveItemImage } from '../../domain/resolveItemImage';
+import { DEFAULT_STOREFRONT_CONFIG } from '@/core/domain';
+import { useStorefrontConfig } from '@/modules/client/storeConfig';
+import { formatEGP } from '@/core/utils';
 
 export function BagDrawer() {
   const {
